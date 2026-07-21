@@ -55,7 +55,10 @@ docker compose exec api npm run db:seed
 ```
 
 It creates the `Revenus` space and the initial `Gagner beaucoup d’argent`
-objective tree without deleting user-created records. See
+objective tree without deleting user-created records. The seed uses database
+identity constraints and upserts; a transaction-scoped PostgreSQL advisory lock
+also serializes root-step creation because Prisma cannot express `null` in a
+compound upsert selector. See
 [`docs/story-1-1-postgresql-prisma-seed-objectifs.md`](docs/story-1-1-postgresql-prisma-seed-objectifs.md)
 for the complete tree, reset procedure, and Prisma Studio command.
 

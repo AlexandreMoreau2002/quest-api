@@ -37,6 +37,14 @@ describe('objective tree seed', () => {
     );
   });
 
+  it('enforces the parent-scoped seed identities', () => {
+    const result = withPrisma(
+      "const { PrismaClient } = require('@prisma/client'); const { randomUUID } = require('node:crypto'); const prisma = new PrismaClient(); const name = `Constraint test ${randomUUID()}`; const duplicateCode = async (operation) => { try { await operation(); return 'created'; } catch (error) { return error.code; } }; (async () => { const space = await prisma.space.create({ data: { name } }); const spaceDuplicate = await duplicateCode(() => prisma.space.create({ data: { name } })); const quest = await prisma.quest.create({ data: { spaceId: space.id, title: 'Quest' } }); const questDuplicate = await duplicateCode(() => prisma.quest.create({ data: { spaceId: space.id, title: 'Quest' } })); const root = await prisma.step.create({ data: { questId: quest.id, title: 'Root' } }); const rootDuplicate = await duplicateCode(() => prisma.step.create({ data: { questId: quest.id, title: 'Root' } })); await prisma.step.create({ data: { questId: quest.id, parentStepId: root.id, title: 'Child' } }); const childDuplicate = await duplicateCode(() => prisma.step.create({ data: { questId: quest.id, parentStepId: root.id, title: 'Child' } })); console.log(JSON.stringify([spaceDuplicate, questDuplicate, rootDuplicate, childDuplicate])); await prisma.space.deleteMany({ where: { name } }); })().finally(() => prisma.$disconnect());",
+    );
+
+    expect(JSON.parse(result)).toEqual(['P2002', 'P2002', 'P2002', 'P2002']);
+  });
+
   it('is idempotent and creates the complete initial objective tree', () => {
     runApiCommand('npm', ['run', 'db:seed']);
     runApiCommand('npm', ['run', 'db:seed']);
@@ -75,31 +83,30 @@ describe('objective tree seed', () => {
       'locked',
       'locked',
     ]);
-    expect(rootSteps.map(({ childSteps }) => childSteps.map(({ title }) => title))).toEqual([
-      ['Clarifier mes offres', 'Signer 3 clients récurrents', 'Atteindre 5 000 € / mois'],
+    expect(
+      rootSteps.map(({ childSteps }) =>
+        childSteps.map(({ title, status }) => ({ title, status })),
+      ),
+    ).toEqual([
       [
-        'Lancer l’application',
-        'Obtenir mes premiers utilisateurs',
-        'Obtenir mes premiers utilisateurs premium',
-        'Atteindre 1 000 € MRR',
-        'Scale Cloudbreak',
+        { title: 'Clarifier mes offres', status: 'locked' },
+        { title: 'Signer 3 clients récurrents', status: 'locked' },
+        { title: 'Atteindre 5 000 € / mois', status: 'locked' },
       ],
       [
-        'Acheter un lecteur OBD',
-        'Acheter le matériel de carrosserie',
-        'Épargner 3 000 € pour le premier achat',
-        'Acheter le premier véhicule',
-        'Réaliser la première revente',
+        { title: 'Lancer l’application', status: 'locked' },
+        { title: 'Obtenir mes premiers utilisateurs', status: 'locked' },
+        { title: 'Obtenir mes premiers utilisateurs premium', status: 'locked' },
+        { title: 'Atteindre 1 000 € MRR', status: 'locked' },
+        { title: 'Scale Cloudbreak', status: 'locked' },
       ],
-    ]);
-
-    const resale = rootSteps[2].childSteps;
-    expect(resale.map(({ status }) => status)).toEqual([
-      'active',
-      'active',
-      'locked',
-      'locked',
-      'locked',
+      [
+        { title: 'Acheter un lecteur OBD', status: 'active' },
+        { title: 'Acheter le matériel de carrosserie', status: 'active' },
+        { title: 'Épargner 3 000 € pour le premier achat', status: 'locked' },
+        { title: 'Acheter le premier véhicule', status: 'locked' },
+        { title: 'Réaliser la première revente', status: 'locked' },
+      ],
     ]);
     expect(
       withPrisma(

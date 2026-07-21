@@ -61,24 +61,20 @@ const objectiveTree: SeedStep[] = [
 ];
 
 async function findOrCreateSpace(client: SeedClient): Promise<Space> {
-  const existing = await client.space.findFirst({ where: { name: 'Revenus' } });
-  return existing ?? client.space.create({ data: { name: 'Revenus' } });
+  return client.space.upsert({
+    where: { name: 'Revenus' },
+    update: {},
+    create: { name: 'Revenus' },
+  });
 }
 
 async function findOrCreateQuest(client: SeedClient, spaceId: string) {
-  const existing = await client.quest.findFirst({
-    where: { spaceId, title: 'Gagner beaucoup d’argent' },
-  });
-
-  if (existing !== null) {
-    return client.quest.update({
-      where: { id: existing.id },
-      data: { status: QuestStatus.active },
-    });
-  }
-
-  return client.quest.create({
-    data: {
+  return client.quest.upsert({
+    where: {
+      spaceId_title: { spaceId, title: 'Gagner beaucoup d’argent' },
+    },
+    update: { status: QuestStatus.active },
+    create: {
       spaceId,
       title: 'Gagner beaucoup d’argent',
       status: QuestStatus.active,
@@ -93,18 +89,32 @@ async function findOrCreateStep(
   step: SeedStep,
   order: number,
 ) {
-  const existing = await client.step.findFirst({
-    where: { questId, parentStepId, title: step.title },
-  });
   const data = {
     order,
     progressPercent: 0,
     status: step.status,
   };
 
-  return existing === null
-    ? client.step.create({ data: { ...data, questId, parentStepId, title: step.title } })
-    : client.step.update({ where: { id: existing.id }, data });
+  // Prisma's compound unique selector cannot contain a nullable field. The
+  // transaction advisory lock acquired by seedDatabase serializes root-step
+  // lookup/create, while the database index also rejects any root duplicate.
+  if (parentStepId === null) {
+    const existing = await client.step.findFirst({
+      where: { questId, parentStepId: null, title: step.title },
+    });
+
+    return existing === null
+      ? client.step.create({ data: { ...data, questId, parentStepId, title: step.title } })
+      : client.step.update({ where: { id: existing.id }, data });
+  }
+
+  return client.step.upsert({
+    where: {
+      questId_parentStepId_title: { questId, parentStepId, title: step.title },
+    },
+    update: data,
+    create: { ...data, questId, parentStepId, title: step.title },
+  });
 }
 
 async function seedSteps(
@@ -121,6 +131,9 @@ async function seedSteps(
 
 export async function seedDatabase(prisma: PrismaClient) {
   await prisma.$transaction(async (transaction) => {
+    await transaction.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended('quest:initial-objective-seed', 0));`,
+    );
     const space = await findOrCreateSpace(transaction);
     const quest = await findOrCreateQuest(transaction, space.id);
     await seedSteps(transaction, quest.id, null, objectiveTree);

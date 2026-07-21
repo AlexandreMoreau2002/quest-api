@@ -25,7 +25,7 @@ enum StepStatus {
 
 model Space {
   id        String     @id @default(uuid()) @db.Uuid
-  name      String
+  name      String     @unique
   theme     SpaceTheme @default(island)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
@@ -44,6 +44,7 @@ model Quest {
   steps       Step[]
 
   @@index([spaceId])
+  @@unique([spaceId, title])
 }
 
 model Step {
@@ -62,4 +63,5 @@ model Step {
 
   @@index([questId])
   @@index([parentStepId])
+  @@unique([questId, parentStepId, title])
 }
