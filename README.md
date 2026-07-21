@@ -29,10 +29,20 @@ The API is available at `http://localhost:3001` and PostgreSQL is available to
 the API at `postgres:5432`. Compose persists database data in the named
 `quest-postgres-data` volume.
 
-When Prisma and `prisma/schema.prisma` are added, the API container runs
-`prisma migrate deploy` and `prisma db seed` before starting Nest. Until then,
-it logs that migrations and seed are skipped so the health endpoint remains
+The local `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` values must
+use only ASCII letters, digits, underscores, and hyphens. Compose interpolates
+these values directly into `DATABASE_URL`, so reserved URL characters (such as
+`@`, `:`, `/`, `?`, `#`, and `%`) are not supported in this local setup.
+
+When both Prisma and `prisma/schema.prisma` are added, the API container runs
+`prisma migrate deploy` and `prisma db seed` before starting Nest. A migration,
+seed, or incomplete Prisma configuration stops container startup. Until both
+pieces exist, it logs an explicit safe skip so the health endpoint remains
 usable during the initial API setup.
+
+The runtime image is multi-stage and installs only production dependencies. Add
+the future `prisma` CLI and any seed runtime dependency to `dependencies` (not
+`devDependencies`) so migrations and seeds remain available in the container.
 
 ## Verification
 
