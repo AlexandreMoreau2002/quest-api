@@ -1,3 +1,4 @@
+import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 
@@ -31,6 +32,13 @@ export function corsOptionsFor(nodeEnv: string | undefined, webOrigin: string | 
 export async function bootstrap() {
   const port = resolvePort(process.env.PORT);
   const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    }),
+  );
   const corsOptions = corsOptionsFor(process.env.NODE_ENV, process.env.WEB_ORIGIN);
   if (corsOptions !== undefined) {
     app.enableCors(corsOptions);

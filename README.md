@@ -73,3 +73,26 @@ Prisma schema validation, and the seed. Start Compose first: the seed e2e test
 and `db:seed` both require the PostgreSQL service.
 
 `GET /health` responds with `{ "status": "ok" }`.
+
+## Quest CRUD API
+
+The map client can discover Spaces with `GET /spaces`, then read a complete
+objective tree with `GET /spaces/:spaceId/map`. The map response has root
+`steps` per Quest and recursive `childSteps` arrays.
+
+Create an objective with `POST /spaces/:spaceId/quests`:
+
+```json
+{
+  "title": "Lancer mon produit",
+  "description": "Optionnelle",
+  "steps": ["Valider l’idée", "Construire le MVP"]
+}
+```
+
+Quest endpoints are `GET`, `PATCH`, and `DELETE /quests/:questId`. Step
+endpoints are `POST /quests/:questId/steps`, `PATCH /steps/:stepId`, and
+`DELETE /steps/:stepId`. A Step deletion recursively removes its descendants
+inside a database transaction. See
+[`docs/story-1-2-crud-nestjs-quests-steps.md`](docs/story-1-2-crud-nestjs-quests-steps.md)
+for the complete request contract and HTTP error behavior.
