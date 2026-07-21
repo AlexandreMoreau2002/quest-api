@@ -35,6 +35,12 @@ describe('Docker entrypoint', () => {
     writeFileSync(join(prismaDir, 'schema.prisma'), 'generator client { provider = "prisma-client-js" }');
   }
 
+  function addSeed() {
+    const prismaDir = join(fixtureDir, 'prisma');
+    mkdirSync(prismaDir, { recursive: true });
+    writeFileSync(join(prismaDir, 'seed.ts'), '');
+  }
+
   it('is executable as the Docker entrypoint', () => {
     expect(statSync(entrypoint).mode & 0o111).not.toBe(0);
   });
@@ -58,8 +64,23 @@ describe('Docker entrypoint', () => {
     expect(result.stdout).not.toContain('application-started');
   });
 
+  it('skips the seed until a seed script is configured', () => {
+    addSchema();
+    addPrismaCli(
+      '#!/bin/sh\necho "prisma $*"\nif [ "$1 $2" = "db seed" ]; then exit 43; fi\n',
+    );
+
+    const result = runEntrypoint();
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('prisma migrate deploy');
+    expect(result.stdout).toContain('Prisma seed is not configured; skipping seed.');
+    expect(result.stdout).toContain('application-started');
+  });
+
   it('does not start the application when seeding fails', () => {
     addSchema();
+    addSeed();
     addPrismaCli(
       '#!/bin/sh\necho "prisma $*"\nif [ "$1 $2" = "db seed" ]; then exit 43; fi\n',
     );

@@ -6,7 +6,7 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . ./
-RUN npm run build
+RUN ./node_modules/.bin/prisma generate && npm run build
 
 RUN mkdir -p /runtime/prisma \
   && if [ -d prisma ]; then cp -R prisma/. /runtime/prisma/; fi
@@ -17,6 +17,9 @@ WORKDIR /app
 
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
+
+COPY prisma ./prisma
+RUN ./node_modules/.bin/prisma generate
 
 FROM node:22-alpine AS runtime
 

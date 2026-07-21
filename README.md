@@ -27,7 +27,8 @@ curl --fail http://localhost:3001/health
 
 The API is available at `http://localhost:3001` and PostgreSQL is available to
 the API at `postgres:5432`. Compose persists database data in the named
-`quest-postgres-data` volume.
+`quest-postgres-data` volume. Docker Desktop groups both services under the
+`quest` Compose project.
 
 The local `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` values must
 use only ASCII letters, digits, underscores, and hyphens. Compose interpolates
@@ -47,10 +48,11 @@ the future `prisma` CLI and any seed runtime dependency to `dependencies` (not
 ## Verification
 
 ```bash
-npm run test
-npm run test:e2e
-npm run lint
-npm run build
+npm run validate
 ```
+
+`npm run validate` runs the unit and e2e suites, linting, the Nest build, and
+Prisma schema validation. Its Prisma URL fallback is validation-only and does
+not connect to or modify a database.
 
 `GET /health` responds with `{ "status": "ok" }`.
