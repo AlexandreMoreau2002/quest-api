@@ -45,14 +45,28 @@ The runtime image is multi-stage and installs only production dependencies. Add
 the future `prisma` CLI and any seed runtime dependency to `dependencies` (not
 `devDependencies`) so migrations and seeds remain available in the container.
 
+## Prisma seed
+
+The container applies migrations and runs the idempotent seed automatically at
+startup. To run it again against the Compose database:
+
+```bash
+docker compose exec api npm run db:seed
+```
+
+It creates the `Revenus` space and the initial `Gagner beaucoup d’argent`
+objective tree without deleting user-created records. See
+[`docs/story-1-1-postgresql-prisma-seed-objectifs.md`](docs/story-1-1-postgresql-prisma-seed-objectifs.md)
+for the complete tree, reset procedure, and Prisma Studio command.
+
 ## Verification
 
 ```bash
 npm run validate
 ```
 
-`npm run validate` runs the unit and e2e suites, linting, the Nest build, and
-Prisma schema validation. Its Prisma URL fallback is validation-only and does
-not connect to or modify a database.
+`npm run validate` runs the unit and e2e suites, linting, the Nest build,
+Prisma schema validation, and the seed. Start Compose first: the seed e2e test
+and `db:seed` both require the PostgreSQL service.
 
 `GET /health` responds with `{ "status": "ok" }`.
