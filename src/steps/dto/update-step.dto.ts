@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { StepStatus } from '@prisma/client';
 import { AtLeastOneOf } from '../../common/at-least-one-of.decorator';
 
@@ -31,6 +31,10 @@ export class UpdateStepDto {
   @Min(0)
   order?: number;
 
-  @AtLeastOneOf(['title', 'status', 'progressPercent', 'order'])
+  @IsOptional()
+  @IsUUID()
+  parentStepId?: string;
+
+  @AtLeastOneOf(['title', 'status', 'progressPercent', 'order', 'parentStepId'])
   private readonly _atLeastOneField?: never;
 }

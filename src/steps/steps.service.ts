@@ -42,6 +42,24 @@ export class StepsService {
   }
 
   async update(stepId: string, updateStepDto: UpdateStepDto) {
+    if (updateStepDto.parentStepId !== undefined) {
+      if (updateStepDto.parentStepId === stepId) {
+        throw new ConflictException('A step cannot be its own parent.');
+      }
+
+      const [step, parent] = await Promise.all([
+        this.prisma.step.findUnique({ where: { id: stepId }, select: { questId: true } }),
+        this.prisma.step.findUnique({ where: { id: updateStepDto.parentStepId }, select: { questId: true } }),
+      ]);
+
+      if (step === null) {
+        throw new NotFoundException(`Step with id "${stepId}" was not found.`);
+      }
+      if (parent === null || parent.questId !== step.questId) {
+        throw new ConflictException('The parent step must belong to the same quest.');
+      }
+    }
+
     try {
       return await this.prisma.step.update({
         where: { id: stepId },
