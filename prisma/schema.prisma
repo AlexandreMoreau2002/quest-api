@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SpaceTheme {
+  island
+}
+
+enum QuestStatus {
+  active
+  completed
+  locked
+}
+
+enum StepStatus {
+  locked
+  active
+  completed
+}
+
+model Space {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String     @unique
+  theme     SpaceTheme @default(island)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  quests    Quest[]
+}
+
+model Quest {
+  id          String      @id @default(uuid()) @db.Uuid
+  spaceId     String      @db.Uuid
+  title       String
+  description String?
+  status      QuestStatus @default(active)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  space       Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  steps       Step[]
+
+  @@index([spaceId])
+  @@unique([spaceId, title])
+}
+
+model Step {
+  id              String     @id @default(uuid()) @db.Uuid
+  questId         String     @db.Uuid
+  parentStepId    String?    @db.Uuid
+  title           String
+  order           Int        @default(0)
+  progressPercent Int        @default(0)
+  status          StepStatus @default(locked)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  quest           Quest      @relation(fields: [questId], references: [id], onDelete: Cascade)
+  parentStep      Step?      @relation("StepChildren", fields: [parentStepId], references: [id], onDelete: Cascade)
+  childSteps      Step[]     @relation("StepChildren")
+
+  @@index([questId])
+  @@index([parentStepId])
+  @@unique([questId, parentStepId, title])
+}
