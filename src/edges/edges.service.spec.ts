@@ -62,7 +62,7 @@ describe('EdgesService', () => {
       { id: 'b', spaceId: 'space-1' },
     ]);
     prisma.edge.findMany.mockResolvedValue([]);
-    const error = { code: 'P2002' } as any;
+    const error = { code: 'P2002' } as Record<string, unknown>;
     Object.setPrototypeOf(error, Prisma.PrismaClientKnownRequestError.prototype);
     prisma.edge.create.mockRejectedValue(error);
     await expect(service.create('space-1', { sourceNodeId: 'a', targetNodeId: 'b' }))
@@ -79,7 +79,7 @@ describe('EdgesService', () => {
   });
 
   it('throws NotFoundException when removing a non-existent edge', async () => {
-    const error = { code: 'P2025' } as any;
+    const error = { code: 'P2025' } as Record<string, unknown>;
     Object.setPrototypeOf(error, Prisma.PrismaClientKnownRequestError.prototype);
     prisma.edge.delete.mockRejectedValue(error);
     await expect(service.remove('missing-edge')).rejects.toThrow(NotFoundException);
