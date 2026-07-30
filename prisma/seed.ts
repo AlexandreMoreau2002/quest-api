@@ -1,63 +1,37 @@
-import {
-  Prisma,
-  PrismaClient,
-  QuestStatus,
-  Space,
-  StepStatus,
-} from '@prisma/client';
+import { NodeStatus, NodeType, Prisma, PrismaClient, Space } from '@prisma/client';
 
 type SeedClient = Prisma.TransactionClient;
 
-type SeedStep = {
+type SeedNode = {
+  key: string;
+  type: NodeType;
   title: string;
-  status: StepStatus;
-  children: SeedStep[];
+  status: NodeStatus;
+  feedsInto: string[];
 };
 
-const objectiveTree: SeedStep[] = [
+const graph: SeedNode[] = [
+  { key: 'main', type: NodeType.OBJECTIF, title: "Gagner beaucoup d'argent", status: NodeStatus.active, feedsInto: [] },
+  { key: 'freelance', type: NodeType.OBJECTIF, title: "Développer mon activité freelance", status: NodeStatus.active, feedsInto: ['main'] },
+  { key: 'cloudbreak', type: NodeType.OBJECTIF, title: "Lancer Cloudbreak", status: NodeStatus.active, feedsInto: ['main'] },
+  { key: 'achat-revente', type: NodeType.OBJECTIF, title: "Démarrer l'achat-revente de voitures", status: NodeStatus.active, feedsInto: ['main'] },
+
+  { key: 'clarifier-offres', type: NodeType.ETAPE, title: "Clarifier mes offres", status: NodeStatus.completed, feedsInto: ['freelance'] },
+  { key: 'signer-clients', type: NodeType.ETAPE, title: "Signer 3 clients récurrents", status: NodeStatus.active, feedsInto: ['freelance'] },
+  { key: 'atteindre-5000', type: NodeType.ETAPE, title: "Atteindre 5 000 € / mois", status: NodeStatus.active, feedsInto: ['freelance'] },
+
+  { key: 'lancer-app', type: NodeType.ETAPE, title: "Lancer l'application", status: NodeStatus.active, feedsInto: ['cloudbreak'] },
+  { key: 'premiers-users', type: NodeType.ETAPE, title: "Obtenir mes premiers utilisateurs", status: NodeStatus.active, feedsInto: ['cloudbreak'] },
+
   {
-    title: 'Développer mon activité freelance',
-    status: StepStatus.active,
-    children: [
-      { title: 'Clarifier mes offres', status: StepStatus.locked, children: [] },
-      { title: 'Signer 3 clients récurrents', status: StepStatus.locked, children: [] },
-      { title: 'Atteindre 5 000 € / mois', status: StepStatus.locked, children: [] },
-    ],
+    key: 'epargne-3000',
+    type: NodeType.ETAPE,
+    title: "Épargner 3 000 € de trésorerie",
+    status: NodeStatus.active,
+    feedsInto: ['cloudbreak', 'achat-revente'],
   },
-  {
-    title: 'Lancer Cloudbreak',
-    status: StepStatus.locked,
-    children: [
-      { title: 'Lancer l’application', status: StepStatus.locked, children: [] },
-      { title: 'Obtenir mes premiers utilisateurs', status: StepStatus.locked, children: [] },
-      {
-        title: 'Obtenir mes premiers utilisateurs premium',
-        status: StepStatus.locked,
-        children: [],
-      },
-      { title: 'Atteindre 1 000 € MRR', status: StepStatus.locked, children: [] },
-      { title: 'Scale Cloudbreak', status: StepStatus.locked, children: [] },
-    ],
-  },
-  {
-    title: 'Démarrer l’achat-revente de voitures',
-    status: StepStatus.locked,
-    children: [
-      { title: 'Acheter un lecteur OBD', status: StepStatus.active, children: [] },
-      {
-        title: 'Acheter le matériel de carrosserie',
-        status: StepStatus.active,
-        children: [],
-      },
-      {
-        title: 'Épargner 3 000 € pour le premier achat',
-        status: StepStatus.locked,
-        children: [],
-      },
-      { title: 'Acheter le premier véhicule', status: StepStatus.locked, children: [] },
-      { title: 'Réaliser la première revente', status: StepStatus.locked, children: [] },
-    ],
-  },
+  { key: 'obd', type: NodeType.ETAPE, title: "Acheter un lecteur OBD", status: NodeStatus.completed, feedsInto: ['achat-revente'] },
+  { key: 'premier-vehicule', type: NodeType.ETAPE, title: "Acheter le premier véhicule", status: NodeStatus.active, feedsInto: ['achat-revente'] },
 ];
 
 async function findOrCreateSpace(client: SeedClient): Promise<Space> {
@@ -68,65 +42,19 @@ async function findOrCreateSpace(client: SeedClient): Promise<Space> {
   });
 }
 
-async function findOrCreateQuest(client: SeedClient, spaceId: string) {
-  return client.quest.upsert({
-    where: {
-      spaceId_title: { spaceId, title: 'Gagner beaucoup d’argent' },
-    },
-    update: { status: QuestStatus.active },
+async function findOrCreateNode(client: SeedClient, spaceId: string, seedNode: SeedNode, index: number) {
+  return client.node.upsert({
+    where: { spaceId_title: { spaceId, title: seedNode.title } },
+    update: { type: seedNode.type, status: seedNode.status },
     create: {
       spaceId,
-      title: 'Gagner beaucoup d’argent',
-      status: QuestStatus.active,
+      type: seedNode.type,
+      title: seedNode.title,
+      status: seedNode.status,
+      positionX: (index % 4) * 320,
+      positionY: Math.floor(index / 4) * 220,
     },
   });
-}
-
-async function findOrCreateStep(
-  client: SeedClient,
-  questId: string,
-  parentStepId: string | null,
-  step: SeedStep,
-  order: number,
-) {
-  const data = {
-    order,
-    progressPercent: 0,
-    status: step.status,
-  };
-
-  // Prisma's compound unique selector cannot contain a nullable field. The
-  // transaction advisory lock acquired by seedDatabase serializes root-step
-  // lookup/create, while the database index also rejects any root duplicate.
-  if (parentStepId === null) {
-    const existing = await client.step.findFirst({
-      where: { questId, parentStepId: null, title: step.title },
-    });
-
-    return existing === null
-      ? client.step.create({ data: { ...data, questId, parentStepId, title: step.title } })
-      : client.step.update({ where: { id: existing.id }, data });
-  }
-
-  return client.step.upsert({
-    where: {
-      questId_parentStepId_title: { questId, parentStepId, title: step.title },
-    },
-    update: data,
-    create: { ...data, questId, parentStepId, title: step.title },
-  });
-}
-
-async function seedSteps(
-  client: SeedClient,
-  questId: string,
-  parentStepId: string | null,
-  steps: SeedStep[],
-) {
-  for (const [order, step] of steps.entries()) {
-    const savedStep = await findOrCreateStep(client, questId, parentStepId, step, order);
-    await seedSteps(client, questId, savedStep.id, step.children);
-  }
 }
 
 export async function seedDatabase(prisma: PrismaClient) {
@@ -135,8 +63,24 @@ export async function seedDatabase(prisma: PrismaClient) {
       Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended('quest:initial-objective-seed', 0));`,
     );
     const space = await findOrCreateSpace(transaction);
-    const quest = await findOrCreateQuest(transaction, space.id);
-    await seedSteps(transaction, quest.id, null, objectiveTree);
+
+    const idByKey = new Map<string, string>();
+    for (const [index, seedNode] of graph.entries()) {
+      const created = await findOrCreateNode(transaction, space.id, seedNode, index);
+      idByKey.set(seedNode.key, created.id);
+    }
+
+    for (const seedNode of graph) {
+      const sourceNodeId = idByKey.get(seedNode.key)!;
+      for (const targetKey of seedNode.feedsInto) {
+        const targetNodeId = idByKey.get(targetKey)!;
+        await transaction.edge.upsert({
+          where: { sourceNodeId_targetNodeId: { sourceNodeId, targetNodeId } },
+          update: {},
+          create: { sourceNodeId, targetNodeId },
+        });
+      }
+    }
   });
 }
 

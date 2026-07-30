@@ -7,61 +7,55 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum SpaceTheme {
-  island
+enum NodeType {
+  OBJECTIF
+  ETAPE
 }
 
-enum QuestStatus {
-  active
-  completed
-  locked
-}
-
-enum StepStatus {
-  locked
+enum NodeStatus {
   active
   completed
 }
 
 model Space {
-  id        String     @id @default(uuid()) @db.Uuid
-  name      String     @unique
-  theme     SpaceTheme @default(island)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  quests    Quest[]
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  nodes     Node[]
 }
 
-model Quest {
-  id          String      @id @default(uuid()) @db.Uuid
-  spaceId     String      @db.Uuid
+model Node {
+  id          String     @id @default(uuid()) @db.Uuid
+  spaceId     String     @db.Uuid
+  type        NodeType
   title       String
   description String?
-  status      QuestStatus @default(active)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  space       Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  steps       Step[]
+  status      NodeStatus @default(active)
+  validatedAt DateTime?
+  positionX   Float      @default(0)
+  positionY   Float      @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  space         Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  outgoingEdges Edge[] @relation("EdgeSource")
+  incomingEdges Edge[] @relation("EdgeTarget")
 
   @@index([spaceId])
   @@unique([spaceId, title])
 }
 
-model Step {
-  id              String     @id @default(uuid()) @db.Uuid
-  questId         String     @db.Uuid
-  parentStepId    String?    @db.Uuid
-  title           String
-  order           Int        @default(0)
-  progressPercent Int        @default(0)
-  status          StepStatus @default(locked)
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  quest           Quest      @relation(fields: [questId], references: [id], onDelete: Cascade)
-  parentStep      Step?      @relation("StepChildren", fields: [parentStepId], references: [id], onDelete: Cascade)
-  childSteps      Step[]     @relation("StepChildren")
+model Edge {
+  id           String   @id @default(uuid()) @db.Uuid
+  sourceNodeId String   @db.Uuid
+  targetNodeId String   @db.Uuid
+  createdAt    DateTime @default(now())
 
-  @@index([questId])
-  @@index([parentStepId])
-  @@unique([questId, parentStepId, title])
+  sourceNode Node @relation("EdgeSource", fields: [sourceNodeId], references: [id], onDelete: Cascade)
+  targetNode Node @relation("EdgeTarget", fields: [targetNodeId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceNodeId, targetNodeId])
+  @@index([sourceNodeId])
+  @@index([targetNodeId])
 }
